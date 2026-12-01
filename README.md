@@ -52,6 +52,11 @@ The log is read by your own browser. Nothing is uploaded anywhere.
 - **Downranking** (the last section): every spell rank you healed with, the share of your bonus healing it keeps, and
   an estimate of the healing the penalty cost (heals that didn't overheal only), plus a reference list of every rank
   for your class.
+- **Remembers your last log**: in Chrome, Edge and other Chromium browsers, a log opened by clicking the drop zone or
+  by dragging it in can be reopened with one click next time ("Reload last log"). It is read fresh from disk, so a log that
+  is still being written comes back with the new fights. Firefox and Safari can't reopen files by themselves, so they
+  only show the last file's name. The last Warcraft Logs report link and the last healer you picked are remembered too
+  (in this browser only).
 - **Contents**: once a log is analysed, a list of links at the top jumps to each section, and a "Contents" button in
   the corner jumps back.
 

@@ -7,18 +7,101 @@
 
   $("build").textContent = FOREVER_SPELLS.meta.build;
 
+  // ------------------------------------------------------------------ remembering where the last log is
+  // Browsers never give a page a file's path. Chromium browsers (Chrome, Edge, Brave...) do give a file *handle* when the
+  // file is opened through their picker or dropped, which can be kept in IndexedDB and re-read later, fresh from disk
+  // (a log that is still being written comes back with the new lines). Other browsers just get the file's name shown.
+  // The last report link and the last healer picked are small settings kept in localStorage. Every access is wrapped:
+  // private windows or blocked site data just mean nothing is remembered.
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function idb(mode, fn) {
+    return new Promise(function (ok, bad) {
+      if (!window.indexedDB) { bad(new Error("no IndexedDB")); return; }
+      var req;
+      try { req = indexedDB.open("fhw", 1); } catch (e) { bad(e); return; }
+      req.onupgradeneeded = function () { req.result.createObjectStore("handles"); };
+      req.onerror = function () { bad(req.error); };
+      req.onsuccess = function () {
+        var db = req.result, tx = db.transaction("handles", mode), r = fn(tx.objectStore("handles"));
+        tx.oncomplete = function () { db.close(); ok(r && r.result); };
+        tx.onerror = tx.onabort = function () { db.close(); bad(tx.error); };
+      };
+    });
+  }
+  var CAN_HANDLE = typeof window.showOpenFilePicker === "function";
+  function rememberFiles(files, handles) {
+    lsSet("fhw:lastnames", files.map(function (f) { return f.name; }).join(", "));
+    lsSet("fhw:lastwhen", String(Date.now()));
+    if (handles && handles.length === files.length)
+      idb("readwrite", function (st) { return st.put(handles, "last"); }).catch(function () {}).then(showLast);
+    else idb("readwrite", function (st) { return st.delete("last"); }).catch(function () {}).then(showLast);
+  }
+  function showLast() {
+    var names = lsGet("fhw:lastnames");
+    if (!names) { $("lastlog").classList.add("hidden"); return Promise.resolve(); }
+    var when = new Date(+lsGet("fhw:lastwhen") || Date.now()).toLocaleString();
+    return idb("readonly", function (st) { return st.get("last"); }).catch(function () { return null; }).then(function (handles) {
+      $("lastlog").classList.remove("hidden");
+      if (handles && handles.length) {
+        $("lastgo").classList.remove("hidden");
+        $("lastinfo").textContent = names + " (opened " + when + ")";
+        $("lastgo").onclick = function () { reopen(handles); };
+      } else {
+        $("lastgo").classList.add("hidden");
+        $("lastinfo").textContent = "Last log: " + names + " (opened " + when + ")" +
+          (CAN_HANDLE ? "" : ". This browser can't reopen files by itself: use Chrome, Edge or another Chromium browser for one-click reloads.");
+      }
+    });
+  }
+  function reopen(handles) {
+    // permission to read again is asked once per visit; the button click counts as the required user action
+    Promise.all(handles.map(function (h) {
+      return (h.queryPermission ? h.queryPermission({ mode: "read" }) : Promise.resolve("granted")).then(function (p) {
+        return p === "granted" ? p : h.requestPermission({ mode: "read" });
+      }).then(function (p) {
+        if (p !== "granted") throw new Error("Permission to read " + h.name + " was not given.");
+        return h.getFile();
+      });
+    })).then(function (files) { load(files, handles); })
+      .catch(function (e) { status("Couldn't reopen the last log: " + (e && e.message || e) + " It may have been moved or deleted.", true); });
+  }
+  $("lastforget").addEventListener("click", function (e) {
+    e.preventDefault();
+    lsSet("fhw:lastnames", null); lsSet("fhw:lastwhen", null);
+    idb("readwrite", function (st) { return st.delete("last"); }).catch(function () {}).then(showLast);
+  });
+  showLast();
+
   // ------------------------------------------------------------------ file reading (chunked, stays responsive)
   var drop = $("drop"), file = $("file");
-  drop.addEventListener("click", function () { file.click(); });
-  drop.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); file.click(); } });
+  function choose() {
+    if (!CAN_HANDLE) { file.click(); return; }
+    window.showOpenFilePicker({ multiple: true, id: "combatlogs", types: [{ description: "Combat logs", accept: { "text/plain": [".txt", ".log"] } }] })
+      .then(function (hs) { return Promise.all(hs.map(function (h) { return h.getFile(); })).then(function (fs) { load(fs, hs); }); })
+      .catch(function (e) { if (!e || e.name !== "AbortError") file.click(); });   // cancelled: nothing; other errors: the plain picker
+  }
+  drop.addEventListener("click", choose);
+  drop.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(); } });
   drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("over"); });
   drop.addEventListener("dragleave", function () { drop.classList.remove("over"); });
-  drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("over"); load(e.dataTransfer.files); });
+  drop.addEventListener("drop", function (e) {
+    e.preventDefault(); drop.classList.remove("over");
+    var items = Array.prototype.slice.call(e.dataTransfer.items || []), files = e.dataTransfer.files;
+    // handles must be requested during the drop event itself, before it returns
+    var hp = items.filter(function (it) { return it.kind === "file" && it.getAsFileSystemHandle; }).map(function (it) { return it.getAsFileSystemHandle(); });
+    if (!hp.length) { load(files); return; }
+    var fileList = Array.prototype.slice.call(files);
+    Promise.all(hp).then(function (hs) { load(fileList, hs.filter(function (h) { return h && h.kind === "file"; })); })
+      .catch(function () { load(fileList); });
+  });
   file.addEventListener("change", function () { load(file.files); });
 
-  function load(list) {
+  function load(list, handles) {
     var files = Array.prototype.slice.call(list || []).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
     if (!files.length) return;
+    if (handles) handles = handles.slice().sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    rememberFiles(files, handles);
     var total = files.reduce(function (s, f) { return s + f.size; }, 0), done = 0, t0 = performance.now();
     an = new W.Analyzer(FOREVER_SPELLS, window.FOREVER_TALENTS);
     $("progress").style.display = "block"; $("setup").classList.add("hidden"); $("results").classList.add("hidden"); $("totop").classList.add("hidden");
@@ -52,9 +135,11 @@
   function showHealers(hs) {
     if (!hs.length) return false;
     var sel = $("who"); sel.innerHTML = "";
+    var last = lsGet("fhw:who");                     // the healer picked last time, if this log has them
     hs.forEach(function (h) {
       var o = document.createElement("option");
       o.value = h.guid; o.textContent = h.name.split("-")[0] + " (" + h.cls + ", " + fmtK(h.eff) + " healing)";
+      if (last && h.name.split("-")[0] === last) o.selected = true;
       sel.appendChild(o);
     });
     $("setup").classList.remove("hidden");
@@ -92,6 +177,7 @@
     if (!code) { status("That doesn't look like a Warcraft Logs report link (…/reports/<16 characters>).", true); return; }
     if (!WCL.configured()) { wclAuthNote(); status("The Warcraft Logs option isn't set up on this copy of the page.", true); return; }
     if (!WCL.signedIn()) { status("Signing in to Warcraft Logs…"); WCL.signIn($("wclurl").value).catch(wclFail); return; }
+    lsSet("fhw:wclurl", $("wclurl").value.trim());
     status("Loading report " + code + "…");
     $("wclpick").classList.add("hidden"); $("setup").classList.add("hidden"); $("results").classList.add("hidden");
     WCL.loadReport(code).then(function (r) {
@@ -100,7 +186,9 @@
       var sel = $("wclwho"); sel.innerHTML = "";
       r.healers.forEach(function (h) {
         var o = document.createElement("option"); o.value = h.id;
-        o.textContent = h.name + " (" + h.cls + ", " + fmtK(h.healing) + " healing)"; sel.appendChild(o);
+        o.textContent = h.name + " (" + h.cls + ", " + fmtK(h.healing) + " healing)";
+        if (h.name.split("-")[0] === lsGet("fhw:who")) o.selected = true;
+        sel.appendChild(o);
       });
       $("wclpick").classList.remove("hidden");
       var nb = r.fights.filter(function (f) { return f.encounterID; }).length;
@@ -111,6 +199,7 @@
   $("wclrun").addEventListener("click", function () {
     if (!rep) return;
     var id = +$("wclwho").value, h = rep.healers.filter(function (x) { return x.id === id; })[0];
+    lsSet("fhw:who", h.name.split("-")[0]);
     $("progress").style.display = "block"; $("progress").firstElementChild.style.width = "0%";
     status("Downloading " + h.name + "'s events…");
     var t0 = performance.now();
@@ -138,6 +227,7 @@
   }
 
   $("wclremember").checked = WCL.remember();
+  if (!$("wclurl").value && lsGet("fhw:wclurl")) $("wclurl").value = lsGet("fhw:wclurl");   // the last report, ready to load again
   $("wclremember").addEventListener("change", function () { WCL.remember($("wclremember").checked); });
 
   // finish a sign-in redirect, then continue loading the report that started it
@@ -149,7 +239,11 @@
   function status(msg, err) { var s = $("status"); s.textContent = msg; s.className = err ? "err" : "muted"; }
 
   // ------------------------------------------------------------------ inputs
-  $("who").addEventListener("change", pickHealer);
+  $("who").addEventListener("change", function () {
+    var p = an && an.players[$("who").value];
+    if (p) lsSet("fhw:who", p.name.split("-")[0]);
+    pickHealer();
+  });
   INPUTS.forEach(function (k) { $(k).addEventListener("input", recompute); });
 
   // inputs start from what the log itself shows (talents, and bonus healing solved from the heals); edits last for
