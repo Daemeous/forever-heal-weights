@@ -28,6 +28,17 @@
   var ABSORBS = { "Power Word: Shield": 1, "Divine Aegis": 1 }; // absorbs credited to their caster as healing done
   var DOWNRANK_FULL = 17, DOWNRANK_PER = 0.05, DOWNRANK_FLOOR = 0.10;
 
+  // rank number of a spell among the class's learnable ranks of the same name (by learn level)
+  var rankCache = {};
+  function rankOf(S, sid) {
+    if (rankCache[sid] != null) return rankCache[sid];
+    var s = S[sid];
+    if (!s) return 0;
+    if (s.t) return (rankCache[sid] = 0);              // triggered by another spell: no rank of its own
+    var lv = {};                                        // some ranks have two spell IDs (cast + heal): count learn levels
+    Object.keys(S).forEach(function (k) { if (S[k].n === s.n && S[k].c === s.c && !S[k].like && S[k].l <= s.l) lv[S[k].l] = 1; });
+    return (rankCache[sid] = Object.keys(lv).length);
+  }
   function downrank(learn) {
     var f = 1 - DOWNRANK_PER * (60 - learn - DOWNRANK_FULL);
     return Math.max(DOWNRANK_FLOOR, Math.min(1, f));
@@ -456,6 +467,15 @@
     var S = an.S, B = opt.bonus;
     var healD = 0, m = p.critMult || 1.5, spiritHeal = 0, spells = {}, healEff = 0, healOver = 0;
     function sp(n) { return spells[n] || (spells[n] = { name: n, casts: 0, mana: 0, eff: 0, over: 0, hits: 0, crits: 0, absorb: 0, critD: 0 }); }
+    // per spell rank: learn level, downrank factor, and the healing the penalty cost (hits that didn't overheal only)
+    var ranks = {};
+    function rk(sid) {
+      if (ranks[sid]) return ranks[sid];
+      var s = S[sid], lv = s.l, ent = s.like && S[s.like] ? S[s.like] : s;
+      if (s.like && S[s.like]) lv = S[s.like].l;
+      return (ranks[sid] = { sid: sid, name: s.n, learn: lv, factor: downrank(lv), rank: rankOf(S, sid), hits: 0, eff: 0, over: 0, lost: 0,
+                             coef: ((ent.d || ent.h) || [0, 0])[1] });
+    }
     for (var key in bucket.heals) {
       var r = bucket.heals[key], ref = p.all.heals[key] || r, sd = S[r.sid];
       healD += perPoint(S, ref, B, m) * (r.okNC + m * r.okC);
@@ -463,6 +483,12 @@
       if (!sd) continue;                                           // potions, trinkets, other players' procs
       healEff += r.eff; healOver += r.over;
       var x = sp(r.name); x.eff += r.eff; x.over += r.over; x.hits += r.n; x.crits += r.crits; x.critD += r.critD || 0;
+      if (!sd.spirit) {
+        var q = rk(r.sid), pp = perPoint(S, ref, B, m);
+        q.hits += r.n; q.eff += r.eff; q.over += r.over;
+        // perPoint = coefficient x downrank x talent multiplier; the full-scaling version adds (1 - f) / f of it
+        if (q.factor > 0 && q.factor < 1) q.lost += pp * B * (1 - q.factor) / q.factor * (r.okNC + m * r.okC);
+      }
     }
     var absorbed = 0;
     for (var abn in bucket.absorbs) { absorbed += bucket.absorbs[abn]; sp(abn).absorb += bucket.absorbs[abn]; sp(abn).eff += bucket.absorbs[abn]; }
@@ -513,6 +539,7 @@
       rates: { active: bucket.active || 0, casts: castsByName, nCasts: nCasts, healCasts: healCasts, critD: bucket.critD },
       raw: { critD: bucket.critD, critMana: critMana, critProcs: critProcs, critMana1: critMana1, wsElig: bucket.wsElig || 0, spiritHeal: spiritHeal,
              wsProcs: bucket.energ["Water Shield"] ? bucket.energ["Water Shield"][1] : 0 },
+      ranks: Object.keys(ranks).map(function (k) { return ranks[k]; }).sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : a.learn - b.learn; }),
       spells: Object.keys(spells).map(function (k) { return spells[k]; }).filter(function (x) { return x.eff + x.over > 0 || x.casts; })
         .sort(function (a, b) { return b.eff - a.eff; }),
       throughput: weights(0), manaLimited: weights(lamRef != null ? lamRef : hpm), lambda: lamRef != null ? lamRef : hpm,
@@ -716,7 +743,7 @@
     return out;
   }
 
-  var api = { detect: detect, fights: fights, fightInputs: fightInputs, spiritRegen: spiritRegen, Analyzer: Analyzer, analyse: analyse, healers: healers, defaults: defaults, downrank: downrank,
+  var api = { detect: detect, fights: fights, fightInputs: fightInputs, spiritRegen: spiritRegen, Analyzer: Analyzer, analyse: analyse, healers: healers, defaults: defaults, downrank: downrank, rankOf: rankOf, DOWNRANK: { full: DOWNRANK_FULL, per: DOWNRANK_PER, floor: DOWNRANK_FLOOR },
               CLASS_DEFAULTS: CLASS_DEFAULTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.ForeverWeights = api;

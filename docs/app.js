@@ -21,7 +21,7 @@
     if (!files.length) return;
     var total = files.reduce(function (s, f) { return s + f.size; }, 0), done = 0, t0 = performance.now();
     an = new W.Analyzer(FOREVER_SPELLS, window.FOREVER_TALENTS);
-    $("progress").style.display = "block"; $("setup").classList.add("hidden"); $("results").classList.add("hidden");
+    $("progress").style.display = "block"; $("setup").classList.add("hidden"); $("results").classList.add("hidden"); $("totop").classList.add("hidden");
     var CH = 8 << 20, fi = 0, pos = 0, rest = "", dec = new TextDecoder("utf-8");
     status("Reading " + files.map(function (f) { return f.name; }).join(", ") + "…");
     function step() {
@@ -218,9 +218,51 @@
   function pct(x) { return Math.round(100 * x) + "%"; }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
+  // contents: one link per results section (panels carrying data-toc), so long result pages can jump to a section
+  function buildToc() {
+    var items = Array.prototype.filter.call(document.querySelectorAll("#results [data-toc]"), function (el) { return !el.classList.contains("hidden"); });
+    $("toc").innerHTML = "<h2>Contents</h2><ol>" + items.map(function (el) {
+      return '<li><a href="#' + el.id + '">' + esc(el.getAttribute("data-toc")) + "</a></li>";
+    }).join("") + "</ol>";
+    $("totop").classList.remove("hidden");
+  }
+
+  // downranking: every rank healed with in the whole log, and every learnable rank of the class for reference
+  function renderRanks() {
+    var r = result, E = window.ForeverWeights, S = window.FOREVER_SPELLS.spells;
+    var list = (r.whole && r.whole.ranks) || [];
+    var past = function (l) { return Math.max(0, 60 - l); };
+    $("ranks").innerHTML = list.length ? "<thead><tr><th>Spell</th><th>Rank</th><th>Learned at</th><th>Levels past</th><th>Bonus kept</th>" +
+      "<th>Heals</th><th>Healing</th><th>Lost to the penalty</th></tr></thead><tbody>" +
+      list.map(function (q) {
+        return "<tr" + (q.factor >= 1 ? ' class="dim"' : "") + "><td>" + esc(q.name) + "</td><td>" + (q.rank ? "R" + q.rank : "–") + "</td><td>" + q.learn +
+          "</td><td>" + past(q.learn) + "</td><td>" + pct(q.factor) + "</td><td>" + q.hits.toLocaleString() + "</td><td>" + fmtK(q.eff) +
+          "</td><td>" + (q.lost >= 1 ? fmtK(q.lost) : "–") + "</td></tr>";
+      }).join("") + "</tbody>" : '<tbody><tr><td class="note">No heals in this log.</td></tr></tbody>';
+    // reference: the class's ranks by spell, one row per learn level (some ranks have a cast and a heal spell ID)
+    var cls = r.player.cls, seen = {}, rows = [];
+    Object.keys(S).forEach(function (k) {
+      var s = S[k];
+      if (s.c !== cls || s.t || s.like || s.spirit) return;
+      var key = s.n + "|" + s.l;
+      if (seen[key]) return;
+      seen[key] = 1; rows.push({ n: s.n, l: s.l, rank: E.rankOf(S, k) });
+    });
+    rows.sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.l - b.l; });
+    $("allranksum").textContent = "Every rank for " + cls + " (" + rows.length + ")";
+    var last = null;
+    $("allranks").innerHTML = "<thead><tr><th>Spell</th><th>Rank</th><th>Learned at</th><th>Bonus kept at 60</th></tr></thead><tbody>" +
+      rows.map(function (x) {
+        var f = E.downrank(x.l), first = x.n !== last; last = x.n;
+        return "<tr" + (f >= 1 ? ' class="dim"' : "") + "><td>" + (first ? esc(x.n) : "") + "</td><td>R" + x.rank + "</td><td>" + x.l + "</td><td>" + pct(f) + "</td></tr>";
+      }).join("") + "</tbody>";
+  }
+
   function render() {
     var r = result, P = r.player;
     $("results").classList.remove("hidden");
+    renderRanks();
+    buildToc();
     $("rtitle").textContent = P.name.split("-")[0] + " · " + P.cls + (P.info ? " · " + P.info.int + " Int, " + P.info.spi + " Spirit" : "");
     $("viewnote").innerHTML = view === "throughput"
       ? "Mana treated as free: what makes your heals bigger. Use this if you rarely run low."

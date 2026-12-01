@@ -49,6 +49,11 @@ The log is read by your own browser. Nothing is uploaded anywhere.
     mana-limited view.
   - Which items exist in Forever, and the food values: method.gg's Forever list (beta, 2 Nov 2026). All other values come
     from the game client (`docs/extras.js`).
+- **Downranking** (the last section): every spell rank you healed with, the share of your bonus healing it keeps, and
+  an estimate of the healing the penalty cost (heals that didn't overheal only), plus a reference list of every rank
+  for your class.
+- **Contents**: once a log is analysed, a list of links at the top jumps to each section, and a "Contents" button in
+  the corner jumps back.
 
 **Warcraft Logs link** (the second tab): paste a `forever.warcraftlogs.com` report link and sign in to Warcraft
 Logs once. The page then reads the report through the Warcraft Logs API, still in your browser.
@@ -97,8 +102,11 @@ Checked against a live Forever report (26 Nov 2026): field layout, talents (`tal
   five-second rule. Druid Bloom heals for your Spirit.
 - **Real mana costs**: the log shows the cost before talents. The real cost is measured from your mana bar right
   after each cast.
-- **Downranking (Forever rule, community-measured)**: a rank keeps its full coefficient for 17 levels after its
-  learn level, then loses 5% per level. Logs show a floor of about 10%.
+- **Downranking (Forever rule)**: a rank keeps its full coefficient for 17 levels after its learn level, then loses
+  5% per level, never below 10%. Community-measured, and confirmed on 1 Dec 2026 with a level-60 Priest at +573 healing:
+  Renew R1-R9 measured 10/10/10/15/45/75/100/100/100%, Greater Heal R1 85%, Heal R1 and Lesser Heal R3 10%, all
+  within 1% of the rule. It is not the Classic rule (full scaling for anything learned from level 20) that the in-game
+  tooltips suggest.
 
 Assumptions you may want to check:
 - Spirit regen is one formula for every class in Forever: min(Spirit/4, 6.25 + Spirit/8) mana per second (0.125 per Spirit above 50), checked in game on Priest, Druid, Paladin and Shaman.

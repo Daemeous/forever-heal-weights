@@ -72,6 +72,14 @@ details summary { cursor: pointer; color: var(--muted); }
 .err { color: var(--warn); }
 footer { color: var(--muted); font-size: 12.5px; margin-top: 30px; }
 a { color: var(--accent); }
+html { scroll-behavior: smooth; }
+#results .panel { scroll-margin-top: 12px; }
+.toc h2 { margin: 0 0 8px; font-size: 15px; }
+.toc ol { margin: 0; padding-left: 20px; columns: 3 200px; column-gap: 24px; }
+.toc li { margin: 2px 0; break-inside: avoid; }
+.totop { position: fixed; right: 16px; bottom: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+         padding: 6px 12px; font-size: 13px; text-decoration: none; box-shadow: 0 1px 4px #0002; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 @media (max-width: 600px) { label.f input { width: 92px; } label.f select { min-width: 0; width: 100%; } label.f.sel { width: 100%; } }
 </style>
 </head>
@@ -144,7 +152,8 @@ a { color: var(--accent); }
   </section>
 
   <section id="results" class="hidden">
-    <div class="panel">
+    <nav class="panel toc" id="toc" aria-label="Contents"></nav>
+    <div id="weights" data-toc="Stat weights" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:12px">
         <h2 id="rtitle" style="margin:0"></h2>
         <div class="seg" role="group" aria-label="Weight view">
@@ -157,7 +166,7 @@ a { color: var(--accent); }
       <div class="cards" id="cards"></div>
     </div>
 
-    <div class="panel">
+    <div id="fights" data-toc="Boss fights of a set length" class="panel">
       <h2 style="margin:0 0 8px">Boss fights of a set length (estimate)</h2>
       <p class="note" style="margin-top:0">What your boss-fight weights become in a longer, mana-limited fight. The mana you can spend =
         max mana + the fight's regen + potions / runes, and your healing is that mana times your logged healing per mana, so a point of mana is
@@ -176,7 +185,7 @@ a { color: var(--accent); }
       <div class="cards" id="fcards"></div>
     </div>
 
-    <div class="panel">
+    <div id="encounters" data-toc="Per encounter" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">Per encounter</h2>
         <button class="btn" id="csv">Download CSV</button>
@@ -186,7 +195,7 @@ a { color: var(--accent); }
       <div class="tablewrap"><table id="enc"></table></div>
     </div>
 
-    <div class="panel">
+    <div id="spells-panel" data-toc="Spells" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">Spells</h2>
         <label class="f sel">Fights<select id="spscope"></select></label>
@@ -196,7 +205,7 @@ a { color: var(--accent); }
       <div class="tablewrap"><table id="spells"></table></div>
     </div>
 
-    <div class="panel">
+    <div id="bags-panel" data-toc="Best in bags" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">Best in bags</h2>
         <label class="f sel">Weights from<select id="bagscope">
@@ -214,7 +223,7 @@ a { color: var(--accent); }
       <div class="tablewrap"><table id="bags"></table></div>
     </div>
 
-    <div class="panel">
+    <div id="bis-panel" data-toc="Best in slot" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">Best in slot (every item)</h2>
         <span class="note">uses the "Weights from" choice above</span>
@@ -241,7 +250,7 @@ a { color: var(--accent); }
       <div class="tablewrap"><table id="sets"></table></div>
     </div>
 
-    <div class="panel">
+    <div id="procs-panel" data-toc="On-use and proc effects" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">On-use and proc effects</h2>
         <div class="row">
@@ -262,7 +271,7 @@ a { color: var(--accent); }
       <div class="tablewrap"><table id="procs"></table></div>
     </div>
 
-    <div class="panel">
+    <div id="extras-panel" data-toc="Enchants and consumables" class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">Enchants and consumables</h2>
         <span class="note">fight length: set above</span>
@@ -277,7 +286,7 @@ a { color: var(--accent); }
       </div>
     </div>
 
-    <div class="panel note">
+    <div id="how" data-toc="How it works" class="panel note">
       <h2 style="color:var(--ink)">How it works</h2>
       <p><b>+1 bonus healing</b>: for every heal that did not overheal, how much one more point would have added (the spell's coefficient from the Forever client data,
         times your talent multiplier measured from your own heals, times the downrank penalty). Crits count 1.5×. Heals that overhealed gain nothing.</p>
@@ -289,22 +298,41 @@ a { color: var(--accent); }
       <p><b>Real mana costs</b>: the log shows each spell's cost before talents, so the real cost is measured from your mana bar right after each cast.</p>
       <details><summary>Measured spell costs for this healer</summary><div id="costs" style="margin-top:8px"></div></details>
     </div>
+
+    <div id="downranking" data-toc="Downranking" class="panel">
+      <h2 style="margin:0 0 8px">Downranking</h2>
+      <p class="note" style="margin-top:0">Forever cuts the bonus healing of a spell rank you learned long ago. At level 60 a rank keeps its full
+        bonus healing for <b>17 levels</b> after the level you learn it, then loses <b>5% of it per level</b>, but never drops below <b>10%</b>.
+        So anything learned at 43 or later is untouched, and anything learned at 25 or earlier keeps only 10%. Only the bonus healing is cut: the
+        rank's own base heal is not. This is <b>not</b> the Classic rule the in-game tooltips suggest (full scaling for everything learned from
+        level 20). Checked against a level-60 Priest's log at +573 healing (1 Dec 2026): every Renew rank, plus Lesser Heal R3, Heal R1 and
+        Greater Heal R1, matched this rule to within 1%. The stat weights above already apply it.</p>
+      <h3 style="margin:12px 0 4px">Ranks in this log</h3>
+      <p class="note" style="margin-top:0">Every rank you healed with. <b>Bonus kept</b> is the share of your bonus healing that rank gets.
+        <b>Lost to the penalty</b> estimates the extra healing those heals would have done with the full bonus, counting only heals that did not
+        overheal. A cheap low rank can still be the right choice (Lesser Heal R1 to bounce Prayer of Mending, say): this only shows what the
+        penalty costs.</p>
+      <div class="tablewrap"><table id="ranks"></table></div>
+      <details style="margin-top:10px"><summary id="allranksum">Every rank for this class</summary>
+        <div class="tablewrap" style="margin-top:8px"><table id="allranks"></table></div></details>
+    </div>
   </section>
 
+  <a href="#toc" class="totop hidden" id="totop">↑ Contents</a>
   <footer>
     Spell data: Forever client build <span id="build"></span>. Not affiliated with Blizzard. Open source: check the code, or run it offline from the repository.
   </footer>
 </main>
 <!-- bump ?v= on every change so browsers (phones especially) fetch the new scripts -->
-<script src="spells.js?v=1796300000"></script>
-<script src="talents.js?v=1796300000"></script>
-<script src="items.js?v=1796300000"></script>
-<script src="bags.js?v=1796300000"></script>
-<script src="procs.js?v=1796300000"></script>
-<script src="extras.js?v=1796300000"></script>
-<script src="engine.js?v=1796300000"></script>
-<script src="wcl-config.js?v=1796300000"></script>
-<script src="wcl.js?v=1796300000"></script>
-<script src="app.js?v=1796300000"></script>
+<script src="spells.js?v=1796400000"></script>
+<script src="talents.js?v=1796400000"></script>
+<script src="items.js?v=1796400000"></script>
+<script src="bags.js?v=1796400000"></script>
+<script src="procs.js?v=1796400000"></script>
+<script src="extras.js?v=1796400000"></script>
+<script src="engine.js?v=1796400000"></script>
+<script src="wcl-config.js?v=1796400000"></script>
+<script src="wcl.js?v=1796400000"></script>
+<script src="app.js?v=1796400000"></script>
 </body>
 </html>

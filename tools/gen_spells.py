@@ -15,6 +15,8 @@ def add(heal_id, cls, learn, cast_id, effs=None):
     rec = out.get(str(heal_id)) or dict(n=db.names.get(str(heal_id)), c=cls, l=learn)
     if db.spell(cast_id)["cast"] == 0:
         rec["i"] = 1                               # instant cast (Twin Disciplines)
+    if db.names.get(str(heal_id)) != db.names.get(str(cast_id)):
+        rec["t"] = 1                               # triggered by another spell (talent / proc): no rank of its own
     for e in effs:
         if e["kind"] == "absorb":
             continue
@@ -54,7 +56,7 @@ for hid, lvl in ((5672, 20), (6371, 30), (6372, 40), (10460, 50), (10461, 60)): 
     e = db.heal_effects(hid)[0]
     out[str(hid)] = dict(n="Healing Stream", c="Shaman", l=lvl, h=[round(e["base"], 2), round(e["coef"], 4)])
 fh = db.heal_effects(10917)[0]                    # Holy Binding: heals the Priest for 50% of the Flash Heal
-out["1328570"] = dict(n="Holy Binding", c="Priest", l=56, d=[round((fh["low"] + fh["high"]) / 4, 2), round(fh["coef"] / 2, 4)])
+out["1328570"] = dict(n="Holy Binding", c="Priest", l=56, t=1, d=[round((fh["low"] + fh["high"]) / 4, 2), round(fh["coef"] / 2, 4)])
 rj = max((i for i in db.learn["Druid"] if db.names.get(i) == "Rejuvenation" and db.spell(i)["base_level"] > 0),
          key=lambda i: db.spell(i)["base_level"])
 for sm in (i for i in db.learn["Druid"] if db.names.get(i) == "Swiftmend"):   # heals for the HoT it reads
