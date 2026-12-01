@@ -58,6 +58,8 @@ th:first-child, td:first-child { text-align: left; }
 td.enc { white-space: normal; min-width: 150px; }
 tr.dim td { color: var(--dim); }
 tr.sep td { background: var(--chip); font-size: 12px; color: var(--muted); text-align: left; }
+tr.best td { font-weight: 600; }
+td.l, th.l { text-align: left; }
 .cell { position: relative; }
 .cell .b { position: absolute; left: 0; top: 4px; bottom: 4px; background: var(--bar); border-radius: 2px; }
 .cell span { position: relative; }
@@ -304,22 +306,41 @@ html { scroll-behavior: smooth; }
       <details><summary>Measured spell costs for this healer</summary><div id="costs" style="margin-top:8px"></div></details>
     </div>
 
-    <div id="downranking" data-toc="Downranking" class="panel">
-      <h2 style="margin:0 0 8px">Downranking</h2>
-      <p class="note" style="margin-top:0">Forever cuts the bonus healing of a spell rank you learned long ago. At level 60 a rank keeps its full
-        bonus healing for <b>17 levels</b> after the level you learn it, then loses <b>5% of it per level</b>, but never drops below <b>10%</b>.
-        So anything learned at 43 or later is untouched, and anything learned at 25 or earlier keeps only 10%. Only the bonus healing is cut: the
-        rank's own base heal is not. This is <b>not</b> the Classic rule the in-game tooltips suggest (full scaling for everything learned from
-        level 20). Checked against a level-60 Priest's log at +573 healing (1 Dec 2026): every Renew rank, plus Lesser Heal R3, Heal R1 and
-        Greater Heal R1, matched this rule to within 1%. The stat weights above already apply it.</p>
-      <h3 style="margin:12px 0 4px">Ranks in this log</h3>
-      <p class="note" style="margin-top:0">Every rank you healed with. <b>Bonus kept</b> is the share of your bonus healing that rank gets.
-        <b>Lost to the penalty</b> estimates the extra healing those heals would have done with the full bonus, counting only heals that did not
-        overheal. A cheap low rank can still be the right choice (Lesser Heal R1 to bounce Prayer of Mending, say): this only shows what the
-        penalty costs.</p>
-      <div class="tablewrap"><table id="ranks"></table></div>
-      <details style="margin-top:10px"><summary id="allranksum">Every rank for this class</summary>
-        <div class="tablewrap" style="margin-top:8px"><table id="allranks"></table></div></details>
+  </section>
+
+  <section id="ranksec">
+    <div id="downranking" data-toc="Spell ranks and downranking" class="panel">
+      <h2 style="margin:0 0 8px">Spell ranks and downranking</h2>
+      <p class="note" style="margin-top:0">Which rank of each heal to use for your stats: healing per second (HPS) and healing per mana (HPM) of every rank,
+        and how they compare with the max rank. Works without a log: pick your build and type in your stats. With a log, the stats are filled in from it.
+        This is the workbook's <i>Spell ranks</i> sheet: the same client data, talents and formulas.</p>
+      <p class="note">Forever cuts the bonus healing of a rank you learned long ago. At level 60 a rank keeps its full bonus healing for <b>17 levels</b>
+        after the level you learn it, then loses <b>5% of it per level</b>, but never drops below <b>10%</b>: anything learned at 43 or later is untouched,
+        anything learned at 25 or earlier keeps 10%. Only the bonus healing is cut, not the rank's own base heal. This is <b>not</b> the Classic rule the
+        in-game tooltips suggest (full scaling for everything learned from level 20): a level-60 Priest's log at +573 healing (1 Dec 2026) matched this rule
+        to within 1% on every Renew rank, Lesser Heal R3, Heal R1 and Greater Heal R1.</p>
+      <div class="row" style="margin:10px 0">
+        <label class="f sel">Build<select id="rkbuild"></select></label>
+        <label class="f">Bonus healing<input id="rkbonus" type="number" step="1" min="0"></label>
+        <label class="f">Spell crit % (before talents)<input id="rkcrit" type="number" step="0.1" min="0"></label>
+        <label class="f">Spirit<input id="rkspi" type="number" step="1" min="0"></label>
+        <label class="f">Max mana<input id="rkmana" type="number" step="1" min="0"></label>
+        <label class="f">Best balance: HPS at least (% of max)<input id="rkthr" type="number" step="5" min="0" max="100"></label>
+        <button class="btn" id="rkreset" style="align-self:flex-end">Reset</button>
+      </div>
+      <p class="note" id="rknote" style="margin-top:0"></p>
+      <div id="rklogwrap" class="hidden">
+        <h3 style="margin:12px 0 4px">Ranks in this log</h3>
+        <p class="note" style="margin-top:0">Every rank you healed with. <b>Bonus kept</b> is the share of your bonus healing the rank gets; <b>lost to the penalty</b>
+          estimates the extra healing those heals would have done with the full bonus (heals that did not overheal only). <b>HPS / HPM vs max rank</b> come from
+          the table below, for the build and stats above. A cheap low rank can still be right (Lesser Heal R1 to bounce Prayer of Mending, say).</p>
+        <div class="tablewrap"><table id="ranks"></table></div>
+      </div>
+      <h3 style="margin:14px 0 4px">Every rank</h3>
+      <p class="note" style="margin-top:0"><b>Healing</b> is per cast, all targets, with talents and crits (Bloom included for Druids). <b>Time</b> is the cast or the 1.5 sec
+        global cooldown (plus Water Shield recasts). <b>Mana</b> is after talents and refunds (Illumination; Water Shield globes; Light's Vigil adds a max-rank Holy Shock).
+        <span class="tag">best balance</span> = the rank with the best HPM among those with at least the HPS share set above.</p>
+      <div class="tablewrap"><table id="allranks"></table></div>
     </div>
   </section>
 
@@ -329,15 +350,17 @@ html { scroll-behavior: smooth; }
   </footer>
 </main>
 <!-- bump ?v= on every change so browsers (phones especially) fetch the new scripts -->
-<script src="spells.js?v=1796500000"></script>
-<script src="talents.js?v=1796500000"></script>
-<script src="items.js?v=1796500000"></script>
-<script src="bags.js?v=1796500000"></script>
-<script src="procs.js?v=1796500000"></script>
-<script src="extras.js?v=1796500000"></script>
-<script src="engine.js?v=1796500000"></script>
-<script src="wcl-config.js?v=1796500000"></script>
-<script src="wcl.js?v=1796500000"></script>
-<script src="app.js?v=1796500000"></script>
+<script src="spells.js?v=1796600000"></script>
+<script src="talents.js?v=1796600000"></script>
+<script src="items.js?v=1796600000"></script>
+<script src="bags.js?v=1796600000"></script>
+<script src="procs.js?v=1796600000"></script>
+<script src="extras.js?v=1796600000"></script>
+<script src="engine.js?v=1796600000"></script>
+<script src="wcl-config.js?v=1796600000"></script>
+<script src="wcl.js?v=1796600000"></script>
+<script src="ranks.js?v=1796600000"></script>
+<script src="ranks-calc.js?v=1796600000"></script>
+<script src="app.js?v=1796600000"></script>
 </body>
 </html>

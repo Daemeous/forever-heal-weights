@@ -314,48 +314,110 @@
 
   // contents: one link per results section (panels carrying data-toc), so long result pages can jump to a section
   function buildToc() {
-    var items = Array.prototype.filter.call(document.querySelectorAll("#results [data-toc]"), function (el) { return !el.classList.contains("hidden"); });
+    var items = Array.prototype.filter.call(document.querySelectorAll("#results [data-toc], #ranksec [data-toc]"), function (el) { return !el.classList.contains("hidden"); });
     $("toc").innerHTML = "<h2>Contents</h2><ol>" + items.map(function (el) {
       return '<li><a href="#' + el.id + '">' + esc(el.getAttribute("data-toc")) + "</a></li>";
     }).join("") + "</ol>";
     $("totop").classList.remove("hidden");
   }
 
-  // downranking: every rank healed with in the whole log, and every learnable rank of the class for reference
-  function renderRanks() {
-    var r = result, E = window.ForeverWeights, S = window.FOREVER_SPELLS.spells;
-    var list = (r.whole && r.whole.ranks) || [];
-    var past = function (l) { return Math.max(0, 60 - l); };
-    $("ranks").innerHTML = list.length ? "<thead><tr><th>Spell</th><th>Rank</th><th>Learned at</th><th>Levels past</th><th>Bonus kept</th>" +
-      "<th>Heals</th><th>Healing</th><th>Lost to the penalty</th></tr></thead><tbody>" +
-      list.map(function (q) {
-        return "<tr" + (q.factor >= 1 ? ' class="dim"' : "") + "><td>" + esc(q.name) + "</td><td>" + (q.rank ? "R" + q.rank : "–") + "</td><td>" + q.learn +
-          "</td><td>" + past(q.learn) + "</td><td>" + pct(q.factor) + "</td><td>" + q.hits.toLocaleString() + "</td><td>" + fmtK(q.eff) +
-          "</td><td>" + (q.lost >= 1 ? fmtK(q.lost) : "–") + "</td></tr>";
-      }).join("") + "</tbody>" : '<tbody><tr><td class="note">No heals in this log.</td></tr></tbody>';
-    // reference: the class's ranks by spell, one row per learn level (some ranks have a cast and a heal spell ID)
-    var cls = r.player.cls, seen = {}, rows = [];
-    Object.keys(S).forEach(function (k) {
-      var s = S[k];
-      if (s.c !== cls || s.t || s.like || s.spirit) return;
-      var key = s.n + "|" + s.l;
-      if (seen[key]) return;
-      seen[key] = 1; rows.push({ n: s.n, l: s.l, rank: E.rankOf(S, k) });
-    });
-    rows.sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.l - b.l; });
-    $("allranksum").textContent = "Every rank for " + cls + " (" + rows.length + ")";
-    var last = null;
-    $("allranks").innerHTML = "<thead><tr><th>Spell</th><th>Rank</th><th>Learned at</th><th>Bonus kept at 60</th></tr></thead><tbody>" +
-      rows.map(function (x) {
-        var f = E.downrank(x.l), first = x.n !== last; last = x.n;
-        return "<tr" + (f >= 1 ? ' class="dim"' : "") + "><td>" + (first ? esc(x.n) : "") + "</td><td>R" + x.rank + "</td><td>" + x.l + "</td><td>" + pct(f) + "</td></tr>";
-      }).join("") + "</tbody>";
+  // ------------------------------------------------------------------ spell ranks and downranking
+  // The workbook's 'Spell ranks' sheet (docs/ranks.js + ranks-calc.js). Works without a log; a log fills in the stats once
+  // per healer. Manual inputs are kept in this browser.
+  var RK = window.FOREVER_RANKS, RC = window.ForeverRanks, rkIn = null, rkFor = null, rkRows = [];
+  var RK_FIELDS = [["rkbonus", "bonus"], ["rkcrit", "crit"], ["rkspi", "spirit"], ["rkmana", "maxMana"], ["rkthr", "threshold"]];
+  RK.builds.forEach(function (b, i) {
+    var o = document.createElement("option"); o.value = i; o.textContent = b.cls + " · " + b.build; $("rkbuild").appendChild(o);
+  });
+  function rkShow() {
+    $("rkbuild").value = rkIn.bi;
+    RK_FIELDS.forEach(function (f) { $(f[0]).value = rkIn[f[1]]; });
   }
+  function rkSave() { lsSet("fhw:rk", JSON.stringify(rkIn)); }
+  (function rkInit() {
+    var saved = null;
+    try { saved = JSON.parse(lsGet("fhw:rk") || "null"); } catch (e) {}
+    var bi = saved && RK.builds[saved.bi] ? saved.bi : 0;
+    rkIn = Object.assign({ bi: bi }, RC.defaults(RK, bi), saved || {});
+    rkShow();
+  })();
+  $("rkbuild").addEventListener("change", function () {
+    var old = RC.defaults(RK, rkIn.bi), bi = +$("rkbuild").value, nw = RC.defaults(RK, bi);
+    ["crit", "spirit"].forEach(function (k) { if (rkIn[k] === old[k]) rkIn[k] = nw[k]; });   // untouched class defaults follow the class
+    rkIn.bi = bi; rkShow(); rkSave(); renderCalc();
+  });
+  RK_FIELDS.forEach(function (f) {
+    $(f[0]).addEventListener("input", function () {
+      var v = parseFloat($(f[0]).value);
+      if (isFinite(v)) { rkIn[f[1]] = v; rkSave(); renderCalc(); }
+    });
+  });
+  $("rkreset").addEventListener("click", function () {
+    rkIn = Object.assign({ bi: rkIn.bi }, RC.defaults(RK, rkIn.bi)); rkFor = null;
+    if (result) rkPrefill();
+    rkShow(); rkSave(); renderCalc();
+  });
+  // from a log: the healer's class (Discipline if they cast Penance), bonus healing, Spirit and max mana
+  function rkPrefill() {
+    var r = result, cls = r.player.cls, spells = (r.whole && r.whole.spells) || [];
+    var cand = RK.builds.map(function (b, i) { return i; }).filter(function (i) { return RK.builds[i].cls === cls; });
+    if (!cand.length) return;
+    var disc = spells.some(function (x) { return x.name === "Penance"; });
+    var bi = cand.filter(function (i) { return /Discipline/.test(RK.builds[i].build) === disc; })[0];
+    if (bi == null) bi = cand[0];
+    var d = RC.defaults(RK, bi);
+    rkIn.bi = bi; rkIn.crit = d.crit;
+    if (opts.bonus) rkIn.bonus = Math.round(opts.bonus);
+    if (+$("fmSpi").value) rkIn.spirit = +$("fmSpi").value;
+    if (+$("fmMana").value) rkIn.maxMana = +$("fmMana").value;
+    rkShow(); rkSave();
+  }
+  function renderCalc() {
+    var b = RK.builds[rkIn.bi];
+    rkRows = RC.calc(RK, rkIn.bi, rkIn);
+    var used = { sg: b.sg, ws: b.spells.some(function (x) { return x.mod.ws; }), bloom: b.spells.some(function (x) { return x.mod.bloom; }) };
+    $("rknote").innerHTML = "Talents as in the workbook's " + esc(b.cls + " " + b.build) + " build. Crit: type your character sheet's spell crit; talent crit " +
+      "(Holy Specialization and the like) is added per spell. <b>Spirit</b> is used for " +
+      (used.sg ? "Spiritual Guidance (25% of it added to bonus healing)" : used.bloom ? "Bloom (heals for your Spirit)" : "nothing in this build") +
+      "; <b>max mana</b> " + (used.ws ? "for Water Shield globes (2% of it, at most one per cast, 3.5 sec cooldown)." : "is only used by Shaman Water Shield.");
+    var last = null, fmt1 = function (x) { return x.toFixed(x < 10 ? 2 : 0); };
+    $("allranks").innerHTML = "<thead><tr><th class=\"l\">Rank</th><th>Learned at</th><th>Bonus kept</th><th>Healing</th><th>Time</th>" +
+      "<th>Mana</th><th>HPS</th><th>HPM</th><th>HPS vs max rank</th><th>HPM vs max rank</th><th class=\"l\"></th></tr></thead><tbody>" +
+      rkRows.map(function (x) {
+        var head = x.spell !== last ? '<tr class="sep"><td colspan="11"><b>' + esc(x.spell) + "</b>" + (x.note ? " · " + esc(x.note) : "") + "</td></tr>" : "";
+        last = x.spell;
+        return head + "<tr" + (x.best ? ' class="best"' : "") + "><td class=\"l\">R" + x.rank + (x.max ? " (max)" : "") +
+          "</td><td>" + x.learn + "</td><td>" + pct(x.factor) + "</td><td>" + Math.round(x.heal).toLocaleString() + "</td><td>" + x.time.toFixed(2) +
+          "</td><td>" + Math.round(x.mana).toLocaleString() + "</td><td>" + Math.round(x.hps).toLocaleString() + "</td><td>" +
+          (x.hpm != null ? fmt1(x.hpm) : "mana-positive") + "</td><td>" + pct(x.hpsRel) + "</td><td>" + (x.hpmRel != null ? pct(x.hpmRel) : "–") +
+          '</td><td class="l">' + (x.best ? '<span class="tag">best balance</span>' : "") + "</td></tr>";
+      }).join("") + "</tbody>";
+    renderLogRanks();
+  }
+  // every rank healed with in the log (whole log), joined to the calculator rows by heal spell ID
+  function renderLogRanks() {
+    if (!result) { $("rklogwrap").classList.add("hidden"); return; }
+    $("rklogwrap").classList.remove("hidden");
+    var byId = {};
+    rkRows.forEach(function (x) { byId[x.id] = x; byId[x.spell + "|" + x.learn] = x; });   // heal ID, or spell + learn level
+    var list = (result.whole && result.whole.ranks) || [];
+    $("ranks").innerHTML = list.length ? "<thead><tr><th class=\"l\">Spell</th><th>Rank</th><th>Learned at</th><th>Bonus kept</th>" +
+      "<th>Heals</th><th>Healing</th><th>Lost to the penalty</th><th>HPS vs max rank</th><th>HPM vs max rank</th></tr></thead><tbody>" +
+      list.map(function (q) {
+        var c = byId[q.sid] || byId[q.name + "|" + q.learn];
+        return "<tr" + (q.factor >= 1 ? ' class="dim"' : "") + "><td class=\"l\">" + esc(q.name) + "</td><td>" + (q.rank ? "R" + q.rank : "–") + "</td><td>" + q.learn +
+          "</td><td>" + pct(q.factor) + "</td><td>" + q.hits.toLocaleString() + "</td><td>" + fmtK(q.eff) + "</td><td>" + (q.lost >= 1 ? fmtK(q.lost) : "–") +
+          "</td><td>" + (c ? pct(c.hpsRel) : "–") + "</td><td>" + (c && c.hpmRel != null ? pct(c.hpmRel) : c ? "mana-positive" : "–") + "</td></tr>";
+      }).join("") + "</tbody>" : '<tbody><tr><td class="note">No heals in this log.</td></tr></tbody>';
+  }
+  renderCalc();
 
   function render() {
     var r = result, P = r.player;
     $("results").classList.remove("hidden");
-    renderRanks();
+    var who = result.player.name;
+    if (rkFor !== who) { rkFor = who; rkPrefill(); }
+    renderCalc();
     buildToc();
     $("rtitle").textContent = P.name.split("-")[0] + " · " + P.cls + (P.info ? " · " + P.info.int + " Int, " + P.info.spi + " Spirit" : "");
     $("viewnote").innerHTML = view === "throughput"

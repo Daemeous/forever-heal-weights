@@ -49,9 +49,13 @@ The log is read by your own browser. Nothing is uploaded anywhere.
     mana-limited view.
   - Which items exist in Forever, and the food values: method.gg's Forever list (beta, 2 Nov 2026). All other values come
     from the game client (`docs/extras.js`).
-- **Downranking** (the last section): every spell rank you healed with, the share of your bonus healing it keeps, and
-  an estimate of the healing the penalty cost (heals that didn't overheal only), plus a reference list of every rank
-  for your class.
+- **Spell ranks and downranking** (works without a log): pick a build and type in your bonus healing, spell crit, Spirit
+  and max mana, or let a log fill them in. Every rank of each heal gets its healing, cast time, mana, HPS and HPM, and HPS
+  / HPM as a share of the max rank, with a "best balance" pick (best HPM among ranks with at least 80% of max-rank HPS,
+  adjustable). It is the workbook's *Spell ranks* sheet: `tools/gen_ranks.py` exports the same spec (`_rank_spec.py` in
+  the parent project) and client data to `docs/ranks.js`, and `docs/ranks-calc.js` applies the sheet's formulas
+  (checked equal on all 185 rows). With a log it also lists every rank you healed with, the share of your bonus it kept,
+  the healing the penalty cost, and its HPS / HPM against the max rank.
 - **Remembers your last log**: in Chrome, Edge and other Chromium browsers, a log opened by clicking the drop zone or
   by dragging it in can be reopened with one click next time ("Reload last log"). It is read fresh from disk, so a log that
   is still being written comes back with the new fights. Firefox and Safari can't reopen files by themselves, so they
