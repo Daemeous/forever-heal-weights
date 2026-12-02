@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from _forever_db import DB
 from _rank_data import EXTRA_HEAL
 
-BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.70959"
+BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.71139"
 db = DB(BUILD)
 out = {}
 

@@ -5,7 +5,7 @@ import json, os, sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 import _items
 
-BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.70959"
+BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.71139"
 TIER = {"Pre-raid": "P", "PvP": "V", "Raid": "R", "Later": "L", "Other faction": "F"}
 # items with an on-use / proc effect in docs/procs.js are kept even without scored stats (relics, trinkets)
 _pj = open(os.path.join(os.path.dirname(__file__), "..", "docs", "procs.js"), encoding="utf-8").read()

@@ -6,7 +6,7 @@ import csv, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROJ = os.path.abspath(os.path.join(HERE, "..", ".."))
-BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.70959"
+BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.71139"
 D = os.path.join(PROJ, "client_data", BUILD)
 rd = lambda t: list(csv.DictReader(open(os.path.join(D, t + ".csv"), encoding="utf-8")))
 CLASSES = ("Priest", "Paladin", "Shaman", "Druid")

@@ -7,7 +7,7 @@ from _forever_db import DB
 from _rank_data import rank_rows
 from _rank_spec import SPEC, NOTES, GEAR_INT, INT_TALENT, CRIT_PER_INT, BLOOM_CRIT_ADD
 
-BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.70959"
+BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.71139"
 db = DB(BUILD)
 MOD_KEYS = ("T", "Td", "Th", "add", "h_add", "cb", "n", "ws", "illum", "lv", "bloom")
 
