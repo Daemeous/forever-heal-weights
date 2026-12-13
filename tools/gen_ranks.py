@@ -37,6 +37,8 @@ for b in SPEC:
                 rec["I"], rec["K"] = round(per, 1), round(coef, 4)
             rec["t"] = m.get("time") or max(r["cast"] + m.get("delta", 0), m.get("gcd", 1.5))
             rec["mana"] = r["mana"][0] * round(m["mana"], 5)
+            if m.get("illum"):
+                rec["base"] = r["mana"][0] * m.get("rb", 1)       # Illumination refunds a share of the base cost
             ranks.append(rec)
         mod = {k: m[k] for k in MOD_KEYS if k in m}
         spells.append(dict(n=name, mod=mod, note=NOTES.get(name, ""), ranks=ranks))
