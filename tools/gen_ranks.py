@@ -5,9 +5,9 @@ import json, os, sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 from _forever_db import DB
 from _rank_data import rank_rows
-from _rank_spec import SPEC, NOTES, GEAR_INT, INT_TALENT, CRIT_PER_INT, BLOOM_CRIT_ADD
+from _rank_spec import SPEC, NOTES, GEAR_INT, INT_TALENT, CRIT_PER_INT, BLOOM_CRIT_ADD, adjust
 
-BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.71139"
+BUILD = sys.argv[1] if len(sys.argv) > 1 else "1.60.1.71346"
 db = DB(BUILD)
 MOD_KEYS = ("T", "Td", "Th", "add", "h_add", "cb", "n", "ws", "illum", "lv", "bloom")
 
@@ -18,7 +18,7 @@ for b in SPEC:
         ranks = []
         rr = rank_rows(db, b["cls"], name)
         for k, r in enumerate(rr):
-            heals = r["heals"]
+            heals = adjust(m, r["heals"])
             rec = dict(r=r["rank"], l=r["learn"], id=int(r["heal_id"]))
             if m.get("Td"):                                   # direct + HoT (Regrowth)
                 d = next(e for e in heals if e["kind"] == "direct")

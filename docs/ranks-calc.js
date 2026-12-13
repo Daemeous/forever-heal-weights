@@ -45,7 +45,7 @@
           pcrit = praw / (1 + (Math.ceil(inp.wsIcd / t) - 1) * praw);
         }
         var Q = pcrit != null ? t + 1.5 / 3 * pcrit : t;      // + a third of a 1.5 sec recast per globe
-        var R = rk.mana * (m.illum ? 1 - 0.5 * c : 1) - (pcrit != null ? inp.wsPct / 100 * inp.maxMana * pcrit : 0);
+        var R = rk.mana * (m.illum ? 1 - (m.illum === true ? 0.5 : m.illum) * c : 1) - (pcrit != null ? inp.wsPct / 100 * inp.maxMana * pcrit : 0);
         if (m.lv && hsMaxMana != null) R += hsMaxMana;
         rows.push({ build: b.build, cls: b.cls, spell: sp.n, rank: rk.r, learn: rk.l, id: rk.id, factor: f, heal: P, time: Q, mana: R,
                     hps: P / Q, hpm: R > 0 ? P / R : null, note: sp.note });
