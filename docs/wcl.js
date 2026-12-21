@@ -199,7 +199,9 @@
   function feed(an, rep, events) {
     var actors = {}, ab = {};
     rep.masterData.actors.forEach(function (a) { actors[a.id] = a; });
-    rep.masterData.abilities.forEach(function (a) { ab[a.gameID] = a.name; });
+    // WCL started adding " (Rank N)" to ability names (Dec 2026): strip it so names match the raw combat log
+    // (shield / Prayer of Mending cast lookups go by name; the rank is still known from the spell ID)
+    rep.masterData.abilities.forEach(function (a) { ab[a.gameID] = String(a.name).replace(/ \(Rank \d+\)$/, ""); });
     function guid(id) {
       var a = actors[id];
       if (!a) return "Unknown-" + id;
