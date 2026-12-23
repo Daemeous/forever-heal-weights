@@ -37,7 +37,7 @@ ${h.name}: talents ${det.talents.map(t => t.name + " " + t.rank + "/" + t.max).j
     const fi = W.fightInputs(an, h.guid);
     console.log(`
 Boss fight estimates (max mana ${fi.maxMana}, Spirit ${fi.spirit}, gear MP5 0):`);
-    for (const fr of W.fights(r, o, [[120, 1800], [180, 1800], [360, 3600]].map(([L, other]) => Object.assign({ seconds: L, other }, fi))))
+    for (const fr of W.fights(r, o, [[120, 1800], [240, 3600], [360, 5400]].map(([L, other]) => Object.assign({ seconds: L, other }, fi))))
       console.log(`${fr.label.padEnd(30)} mana ${Math.round(fr.mana)} need ${Math.round(fr.need)} funded ${(100 * fr.funded).toFixed(0)}% | 1%crit ${f(fr.manaLimited.critPct)} int ${f(fr.manaLimited.intellect)} spi ${f(fr.manaLimited.spirit)} mp5 ${f(fr.manaLimited.mp5)}`);
   }
   if (opt.json) fs.writeFileSync(opt.json, JSON.stringify(all, null, 1));

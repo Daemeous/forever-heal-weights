@@ -85,7 +85,7 @@
   // Rates are per second of casting (rates.active), so downtime in the log doesn't dilute them.
   // Returns { v: worth in +healing, how: short explanation }.
   function procValue(P, ctx) {
-    var w = ctx.w, lam = ctx.lambda || 0, L = Math.max(10, ctx.L || 180), r = ctx.r || {}, R = r.rates || {};
+    var w = ctx.w, lam = ctx.lambda || 0, L = Math.max(10, ctx.L || 240), r = ctx.r || {}, R = r.rates || {};
     var act = R.active > 0 ? R.active : (r.duration || 0), hd = r.healPerPoint || 0;
     if (!(act > 0) || !(hd > 0)) return { v: 0, how: "no data" };
     var h1 = hd / act;                                   // healing per +1 healing per second of casting
@@ -365,8 +365,8 @@
   }
 
   // ------------------------------------------------------------------ best in slot from the whole item database
-  // opts.tiers: which sources to allow - P dungeon/quest/crafted/rep/vendor, V PvP, R Classic raid (not in Forever's
-  // raids), L later content, F other faction, "" no known source. opts.n: how many per slot.
+  // opts.tiers: which sources to allow - P dungeon/quest/crafted/rep/vendor, V PvP, H Forever raid (Hyjal Summit, Barrow
+  // Deeps, Onyxia's Lair), R Classic raid (not in Forever), L later content, F other faction, "" no known source. opts.n: how many per slot.
   function bisList(cls, level, w, ITEMS, opts) {
     var I = ITEMS.items, n = opts.n || 3, tiers = opts.tiers || { P: 1 };
     function allowed(r) {
@@ -443,7 +443,7 @@
   // enchants and consumables in +healing equivalents. ctx: { w, lambda, h1 (healing per +1 healing per second),
   // L (fight length, sec) }. Mana is worth lambda healing each (0 in the throughput view).
   function extrasValues(EX, ctx) {
-    var w = ctx.w, L = Math.max(10, ctx.L || 180);
+    var w = ctx.w, L = Math.max(10, ctx.L || 240);
     var PE = ctx.procs && ctx.procs.enchants || {};
     var ench = EX.enchants.map(function (e) {
       var o = Object.assign({ v: statValue(e.s, w) }, e);

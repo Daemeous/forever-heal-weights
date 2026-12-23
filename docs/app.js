@@ -249,7 +249,7 @@
   // inputs start from what the log itself shows (talents, and bonus healing solved from the heals); edits last for
   // this page visit only, so an old edit never silently overrides a new log
   var detected = null;
-  var FM = ["fmMana", "fmSpi", "fmMp5", "fmO120", "fmO180", "fmO360"];
+  var FM = ["fmMana", "fmSpi", "fmMp5", "fmO120", "fmO240", "fmO360"];
   FM.forEach(function (k) { $(k).addEventListener("input", recompute); });
 
   function pickHealer() {
@@ -291,7 +291,7 @@
     opts = o;
     result = W.analyse(an, guid, o);
     var fv = function (k) { return parseFloat($(k).value) || 0; }, fm = { maxMana: fv("fmMana"), spirit: fv("fmSpi"), mp5: fv("fmMp5") };
-    result.fights = W.fights(result, o, [120, 180, 360].map(function (L) {
+    result.fights = W.fights(result, o, [120, 240, 360].map(function (L) {
       return { seconds: L, maxMana: fm.maxMana, spirit: fm.spirit, mp5: fm.mp5, other: fv("fmO" + L) };
     }));
     result.fights.forEach(function (f) { result["f" + f.seconds] = f; });
@@ -525,7 +525,7 @@
     var r = result, scope = r[$("bagscope").value] || r.whole, b = scope.base || scope;
     var act = b.rates && b.rates.active > 0 ? b.rates.active : b.duration;
     return { scope: scope, w: scope[view], lambda: view === "manaLimited" ? (scope.lambda != null ? scope.lambda : r.lambda) : 0,
-             L: +$("fightlen").value || 180, r: b, h1: act > 0 ? b.healPerPoint / act : 0,
+             L: +$("fightlen").value || 240, r: b, h1: act > 0 ? b.healPerPoint / act : 0,
              pulls: r.pulls || [], policy: $("cdpolicy").value, countAll: ["whole", "trash"].indexOf($("bagscope").value) >= 0,
              spirit: r.player.info ? r.player.info.spi || 0 : 0, procs: window.FOREVER_PROCS };
   }
@@ -625,7 +625,7 @@
     // on-use and proc items this class can use
     var own = {};
     if (bagExp) bagExp.owned.forEach(function (id) { own[id] = 1; });
-    var TN = { P: "", V: "PvP", R: "Classic raid", L: "later content", F: "other faction" };
+    var TN = { P: "", V: "PvP", H: "Forever raid", R: "Classic raid", L: "later content", F: "other faction" };
     $("procs").innerHTML = "<thead><tr><th>Item</th><th>Effect</th><th>Effect worth</th><th>With its stats</th><th>How</th></tr></thead><tbody>" +
       FB.procList(r.player.cls, 60, ctx, window.FOREVER_ITEMS).map(function (x) {
         var tags = (own[x.id] ? ' <span class="tag">you own it</span>' : "") +

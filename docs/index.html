@@ -186,8 +186,8 @@ html { scroll-behavior: smooth; }
         <label class="f">Spirit<input id="fmSpi" type="number" step="1" min="0"></label>
         <label class="f">Gear MP5<input id="fmMp5" type="number" step="1" min="0" value="0"></label>
         <label class="f">Potions etc. 2 min<input id="fmO120" type="number" step="100" min="0" value="1800"></label>
-        <label class="f">Potions etc. 3 min<input id="fmO180" type="number" step="100" min="0" value="1800"></label>
-        <label class="f">Potions etc. 6 min<input id="fmO360" type="number" step="100" min="0" value="3600"></label>
+        <label class="f">Potions etc. 4 min<input id="fmO240" type="number" step="100" min="0" value="3600"></label>
+        <label class="f">Potions etc. 6 min<input id="fmO360" type="number" step="100" min="0" value="5400"></label>
       </div>
       <div class="cards" id="fcards"></div>
     </div>
@@ -217,7 +217,7 @@ html { scroll-behavior: smooth; }
         <h2 style="margin:0">Best in bags</h2>
         <label class="f sel">Weights from<select id="bagscope">
           <option value="bosses">All boss fights</option><option value="whole">Whole log</option><option value="trash">Trash and between pulls</option>
-          <option value="f120">Boss fight, 2 min (estimate)</option><option value="f180">Boss fight, 3 min (estimate)</option><option value="f360">Boss fight, 6 min (estimate)</option>
+          <option value="f120">Boss fight, 2 min (estimate)</option><option value="f240">Boss fight, 4 min (estimate)</option><option value="f360">Boss fight, 6 min (estimate)</option>
         </select></label>
       </div>
       <p class="note" style="margin-top:0">Paste the text from the <b>SimulationCraft</b> addon (<code>/simc</code>; needs a current version of the addon, and
@@ -235,10 +235,12 @@ html { scroll-behavior: smooth; }
         <h2 style="margin:0">Best in slot (every item)</h2>
         <span class="note">uses the "Weights from" choice above</span>
       </div>
-      <p class="note" style="margin-top:0">The top items in the game for your weights, with where they come from. Classic raid loot is off by default:
-        Forever's raids are not the Classic ones.</p>
+      <p class="note" style="margin-top:0">The top items in the game for your weights, with where they come from. Forever's raids (Hyjal Summit, Barrow Deeps,
+        Onyxia's Lair, and crafts that need their materials) are on; Classic raid loot (Molten Core, Blackwing Lair, Zul'Gurub) is off by
+        default, as those raids are not in Forever.</p>
       <div class="row" style="margin-bottom:8px">
         <label class="note"><input type="checkbox" class="bistier" value="P" checked> dungeons, quests, crafting, reputation, vendors</label>
+        <label class="note"><input type="checkbox" class="bistier" value="H" checked> Forever raids</label>
         <label class="note"><input type="checkbox" class="bistier" value="V"> PvP (Alliance sets and honor gear)</label>
         <label class="note"><input type="checkbox" class="bistier" value=""> no known source (world drops, new items)</label>
         <label class="note"><input type="checkbox" class="bistier" value="R"> Classic raids</label>
@@ -261,7 +263,7 @@ html { scroll-behavior: smooth; }
       <div class="row" style="justify-content:space-between;margin-bottom:8px">
         <h2 style="margin:0">On-use and proc effects</h2>
         <div class="row">
-          <label class="f">Fight length (sec)<input id="fightlen" type="number" min="10" step="10" value="180"></label>
+          <label class="f">Fight length (sec)<input id="fightlen" type="number" min="10" step="10" value="240"></label>
           <label class="f sel">On-use items<select id="cdpolicy"><option value="boss">saved for boss fights</option>
             <option value="all">used on every pull (trash too)</option></select></label>
         </div>
