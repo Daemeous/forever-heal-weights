@@ -174,7 +174,7 @@
     if (isNaN(t)) return;
     var f = splitFields(body.slice(c + 1).replace(/\s+$/, ""));
     var E = { t: t, type: "other", src: f[0], srcName: f[1], dst: f[4], sid: f[8], spell: f[9] };
-    if (ev === "ENCOUNTER_START") { E.type = "encStart"; E.name = f[1]; }
+    if (ev === "ENCOUNTER_START") { E.type = "encStart"; E.name = f[1]; E.size = +f[3] || 0; }
     else if (ev === "ENCOUNTER_END") { E.type = "encEnd"; E.kill = f[4] === "1"; }
     else if (ev === "COMBATANT_INFO") {
       E.type = "info"; E.stats = { str: +f[2], agi: +f[3], sta: +f[4], int: +f[5], spi: +f[6] };
@@ -209,7 +209,7 @@
     this.lines++;
     if (this.t0 == null) this.t0 = t;
     this.tLast = t;
-    if (E.type === "encStart") { this.closeEncounter(t, null); this.enc = { idx: this.encounters.length, name: E.name, start: t }; this.encounters.push({ name: E.name, start: t, end: t, kill: null }); return; }
+    if (E.type === "encStart") { this.closeEncounter(t, null); this.enc = { idx: this.encounters.length, name: E.name, start: t }; this.encounters.push({ name: E.name, start: t, end: t, kill: null, size: E.size || 0 }); return; }
     if (E.type === "encEnd") { this.closeEncounter(t, E.kill); return; }
     if (E.type === "info") {   // several per log (one per pull): keep them all, detect() picks the healing spec
       var rec = { t: t, stats: E.stats, talents: E.talents || [] };
@@ -241,6 +241,10 @@
       if (pe && E.ptype === "0") {
         if (E.spell === "Water Shield") this.wsGlobe(pe, t);
         var amt = E.amount - E.over, be = this.buckets(pe, t);
+        if (this.enc && CONSUMABLES[E.spell]) {       // mana potions / runes drunk in a boss fight, per pull (fightInputs)
+          var ce = pe.consEnc || (pe.consEnc = {}), cx = ce[this.enc.idx] || (ce[this.enc.idx] = { mana: 0, n: {} });
+          cx.mana += E.amount; cx.n[E.spell] = (cx.n[E.spell] || 0) + 1;
+        }
         for (var j = 0; j < be.length; j++) { var x = be[j].energ[E.spell] || (be[j].energ[E.spell] = [0, 0]); x[0] += amt; x[1]++; }
       }
     }
@@ -250,6 +254,7 @@
   Analyzer.prototype.heal = function (guid, name, E) {
     var p = this.player(guid, name), t = E.t;
     var s = this.S[E.sid];
+    if (this.enc && s) (p.healEnc || (p.healEnc = {}))[this.enc.idx] = (p.healEnc[this.enc.idx] || 0) + 1;
     var sg = p.segs[p.segs.length - 1];
     if (sg && t - sg[1] <= 20) sg[1] = t; else p.segs.push([t, t]);
     if (s) p.cls[s.c] = (p.cls[s.c] || 0) + 1;
@@ -338,6 +343,7 @@
     }
     var b = this.buckets(p, t);
     p.maxSeen[x] = (p.maxSeen[x] || 0) + 1;
+    if (this.enc) { var me = p.maxEnc || (p.maxEnc = {}), mk = me[this.enc.idx] || (me[this.enc.idx] = {}); mk[x] = (mk[x] || 0) + 1; }
     for (var i = 0; i < b.length; i++) if (m / x < b[i].minMana) b[i].minMana = m / x;
     var L = p.last;
     p.last = { t: t, m: m, x: x };
@@ -554,6 +560,8 @@
   //   k = healing / (healing per +1 bonus healing) x mana spent / mana spent on heals, all from the logged boss fights.
   // Crit keeps its logged value plus its mana (Water Shield / Illumination, scaled with the fight's mana); Intellect =
   // 15 mana + its crit (+ bigger Water Shield globes); Spirit / MP5 = their regen over L. Throughput = the logged one.
+  // mana consumables (energize spell names): mana potions ("Restore Mana", also mana gems), Dark / Demonic Rune
+  var CONSUMABLES = { "Restore Mana": 1, "Dark Rune": 1, "Demonic Rune": 1 };
   function spiritRegen(spi) { return Math.min(spi / 4, 6.25 + spi / 8); }   // mana/sec, every class (see CLASS_DEFAULTS)
 
   function fightModel(base, opt, L, fm) {
@@ -575,17 +583,41 @@
       mp5: L / 5 * lam,
       critPct: critPct,
     };
-    return { label: "Boss fight, " + (L % 60 ? L + " sec" : L / 60 + " min") + " (estimate)", kind: "model", seconds: L,
+    return { label: "Boss fight, " + (L % 60 ? L + " sec" : L / 60 + " min") + (fm.tag ? " " + fm.tag : "") + " (estimate)", kind: "model", seconds: L,
+             key: fm.key || "f" + L, other: fm.other || 0,
              duration: L, healing: true, mana: M, regen: regen, need: need, funded: need > 0 ? M / need : 1, lambda: lam,
              manaLimited: w, throughput: base.throughput, healPerPoint: hd * L / Math.max(1, base.duration), eff: base.eff, hpm: base.hpm,
              overPct: base.overPct, minMana: base.minMana, spells: base.spells, rates: base.rates, base: base };
   }
 
-  // the fight model's log-side inputs for a player: most common max mana reading, Spirit from COMBATANT_INFO
+  // the fight model's log-side inputs for a player: most common max mana reading and the Spirit of the COMBATANT_INFO
+  // logged at each pull, taken from the boss fights they healed in (raid-sized ones when there are any) (raid-buffed, healing gear: a log that also holds
+  // dungeons or an off-spec would otherwise give the wrong values); the whole log when there are no such fights
   function fightInputs(an, guid) {
-    var p = an.players[guid], best = 0, bn = 0;
-    for (var x in p.maxSeen) if (p.maxSeen[x] > bn) { bn = p.maxSeen[x]; best = +x; }
-    return { maxMana: best, spirit: p.info ? p.info.spi : 0 };
+    var p = an.players[guid], cnt = {}, spis = [], healed = [];
+    an.encounters.forEach(function (e, i) { if (p.healEnc && p.healEnc[i] >= 10) healed.push(i); });
+    var raid = healed.filter(function (i) { return (an.encounters[i].size || 0) > 5; });
+    if (raid.length) healed = raid;                                   // raid fights over dungeon bosses
+    healed.forEach(function (i) {
+      var m = p.maxEnc && p.maxEnc[i];
+      for (var x in m) cnt[x] = (cnt[x] || 0) + m[x];
+      var st = an.encounters[i].start;
+      p.infos.forEach(function (r) { if (Math.abs(r.t - st) < 2) spis.push(r.stats.spi); });
+    });
+    if (!Object.keys(cnt).length) cnt = p.maxSeen;
+    var best = 0, bn = 0;
+    for (var x in cnt) if (cnt[x] > bn) { bn = cnt[x]; best = +x; }
+    spis.sort(function (a, b) { return a - b; });
+    // consumables as this player uses them: mana from potions / runes per second of those boss fights (full amount: the
+    // log's overflow is 0 for them, and drinking at a full bar is part of the habit)
+    var cons = { mana: 0, secs: 0, n: {}, fights: healed.length };
+    healed.forEach(function (i) {
+      var e = an.encounters[i], c = p.consEnc && p.consEnc[i];
+      cons.secs += Math.max(0, e.end - e.start);
+      if (c) { cons.mana += c.mana; for (var k in c.n) cons.n[k] = (cons.n[k] || 0) + c.n[k]; }
+    });
+    cons.perSec = cons.secs > 0 ? cons.mana / cons.secs : 0;
+    return { maxMana: best, spirit: spis.length ? spis[spis.length >> 1] : p.info ? p.info.spi : 0, fromBosses: healed.length, cons: cons };
   }
 
   function hasHealName(p, nm) {

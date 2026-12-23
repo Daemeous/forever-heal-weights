@@ -249,13 +249,20 @@
   // inputs start from what the log itself shows (talents, and bonus healing solved from the heals); edits last for
   // this page visit only, so an old edit never silently overrides a new log
   var detected = null;
-  var FM = ["fmMana", "fmSpi", "fmMp5", "fmO120", "fmO240", "fmO360"];
+  var FM = ["fmMana", "fmSpi", "fmMp5", "fmO120", "fmO240", "fmO360", "fmO240c", "fmO360c"];
   FM.forEach(function (k) { $(k).addEventListener("input", recompute); });
 
   function pickHealer() {
     var guid = $("who").value, p = an.players[guid], d = W.defaults(p.mainClass);
     var fi = W.fightInputs(an, guid);
     $("fmMana").value = fi.maxMana || ""; $("fmSpi").value = fi.spirit || "";
+    // the plain 2 / 4 / 6 min rows: potions and runes at the rate this player drank them in those boss fights
+    var cs = fi.cons || { perSec: 0, n: {}, fights: 0, secs: 0 };
+    [120, 240, 360].forEach(function (L) { $("fmO" + L).value = Math.round(cs.perSec * L / 100) * 100; });
+    var used = Object.keys(cs.n).map(function (k) { return cs.n[k] + " x " + k; }).join(", ");
+    $("fmcons").innerHTML = cs.fights ? "Read from the log: max mana and Spirit from " + cs.fights + " boss fight" + (cs.fights > 1 ? "s" : "") +
+      " you healed (" + fmtT(cs.secs) + "); in them you used " + (used || "no mana potions or runes") + " = " + Math.round(cs.mana).toLocaleString() +
+      " mana, " + cs.perSec.toFixed(1) + " per sec, which sets the plain 2 / 4 / 6 min rows." : "No boss fights you healed in this log: the plain rows use no consumables.";
     detected = W.detect(an, guid, window.FOREVER_TALENTS);
     if (detected.talents.length) for (var k in detected.inputs) d[k] = detected.inputs[k];
     if (detected.bonus) d.bonus = detected.bonus.value;
@@ -291,10 +298,12 @@
     opts = o;
     result = W.analyse(an, guid, o);
     var fv = function (k) { return parseFloat($(k).value) || 0; }, fm = { maxMana: fv("fmMana"), spirit: fv("fmSpi"), mp5: fv("fmMp5") };
-    result.fights = W.fights(result, o, [120, 240, 360].map(function (L) {
-      return { seconds: L, maxMana: fm.maxMana, spirit: fm.spirit, mp5: fm.mp5, other: fv("fmO" + L) };
+    // plain 2 / 4 / 6 min fights (consumables as entered, 0 by default), plus 4 / 6 min with mana potions and runes
+    result.fights = W.fights(result, o, [["f120", 120, ""], ["f240", 240, ""], ["f360", 360, ""],
+                                         ["f240c", 240, "+ potion & rune"], ["f360c", 360, "+ 2 potions & 2 runes"]].map(function (x) {
+      return { key: x[0], seconds: x[1], tag: x[2], maxMana: fm.maxMana, spirit: fm.spirit, mp5: fm.mp5, other: fv("fmO" + x[0].slice(1)) };
     }));
-    result.fights.forEach(function (f) { result["f" + f.seconds] = f; });
+    result.fights.forEach(function (f) { result[f.key] = f; });
     render();
   }
 

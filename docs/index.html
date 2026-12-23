@@ -185,10 +185,17 @@ html { scroll-behavior: smooth; }
         <label class="f">Max mana<input id="fmMana" type="number" step="1" min="0"></label>
         <label class="f">Spirit<input id="fmSpi" type="number" step="1" min="0"></label>
         <label class="f">Gear MP5<input id="fmMp5" type="number" step="1" min="0" value="0"></label>
-        <label class="f">Potions etc. 2 min<input id="fmO120" type="number" step="100" min="0" value="1800"></label>
-        <label class="f">Potions etc. 4 min<input id="fmO240" type="number" step="100" min="0" value="3600"></label>
-        <label class="f">Potions etc. 6 min<input id="fmO360" type="number" step="100" min="0" value="5400"></label>
+        <label class="f">Your consumables 2 min<input id="fmO120" type="number" step="100" min="0" value="0"></label>
+        <label class="f">Your consumables 4 min<input id="fmO240" type="number" step="100" min="0" value="0"></label>
+        <label class="f">Your consumables 6 min<input id="fmO360" type="number" step="100" min="0" value="0"></label>
+        <label class="f">4 min, potion + rune<input id="fmO240c" type="number" step="100" min="0" value="3000"></label>
+        <label class="f">6 min, 2 potions + 2 runes<input id="fmO360c" type="number" step="100" min="0" value="6000"></label>
       </div>
+      <p class="note" style="margin-top:0" id="fmcons"></p>
+      <p class="note" style="margin-top:0">The plain 2 / 4 / 6 min estimates use mana potions and runes the way your log shows you using them
+        (mana from them per second of your boss fights, times the fight length; 0 = none). The potion + rune versions instead assume the average
+        Major Mana Potion (1350-2250, avg 1800) and Dark / Demonic Rune (900-1500, avg 1200): 1 of each in 4 min (3000 mana), 2 of each in 6 min
+        (6000). Every box can be changed; Mana Tide, Innervate and the like can be added in too.</p>
       <div class="cards" id="fcards"></div>
     </div>
 
@@ -218,6 +225,7 @@ html { scroll-behavior: smooth; }
         <label class="f sel">Weights from<select id="bagscope">
           <option value="bosses">All boss fights</option><option value="whole">Whole log</option><option value="trash">Trash and between pulls</option>
           <option value="f120">Boss fight, 2 min (estimate)</option><option value="f240">Boss fight, 4 min (estimate)</option><option value="f360">Boss fight, 6 min (estimate)</option>
+          <option value="f240c">Boss fight, 4 min + potion &amp; rune (estimate)</option><option value="f360c">Boss fight, 6 min + 2 potions &amp; 2 runes (estimate)</option>
         </select></label>
       </div>
       <p class="note" style="margin-top:0">Paste the text from the <b>SimulationCraft</b> addon (<code>/simc</code>; needs a current version of the addon, and

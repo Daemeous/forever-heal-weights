@@ -36,8 +36,9 @@ ${h.name}: talents ${det.talents.map(t => t.name + " " + t.rank + "/" + t.max).j
     for (const e of r.encounters) show(e);
     const fi = W.fightInputs(an, h.guid);
     console.log(`
-Boss fight estimates (max mana ${fi.maxMana}, Spirit ${fi.spirit}, gear MP5 0):`);
-    for (const fr of W.fights(r, o, [[120, 1800], [240, 3600], [360, 5400]].map(([L, other]) => Object.assign({ seconds: L, other }, fi))))
+Boss fight estimates (max mana ${fi.maxMana}, Spirit ${fi.spirit}, gear MP5 0; from ${fi.fromBosses} boss fights, consumables ${JSON.stringify(fi.cons.n)} = ${Math.round(fi.cons.mana)} mana, ${fi.cons.perSec.toFixed(1)}/sec):`);
+    for (const fr of W.fights(r, o, [["f120", 120, fi.cons.perSec * 120, ""], ["f240", 240, fi.cons.perSec * 240, ""], ["f360", 360, fi.cons.perSec * 360, ""], ["f240c", 240, 3000, "+ potion & rune"], ["f360c", 360, 6000, "+ 2 potions & 2 runes"]]
+        .map(([key, L, other, tag]) => Object.assign({ key, seconds: L, other, tag }, fi))))
       console.log(`${fr.label.padEnd(30)} mana ${Math.round(fr.mana)} need ${Math.round(fr.need)} funded ${(100 * fr.funded).toFixed(0)}% | 1%crit ${f(fr.manaLimited.critPct)} int ${f(fr.manaLimited.intellect)} spi ${f(fr.manaLimited.spirit)} mp5 ${f(fr.manaLimited.mp5)}`);
   }
   if (opt.json) fs.writeFileSync(opt.json, JSON.stringify(all, null, 1));
